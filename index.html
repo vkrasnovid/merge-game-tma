@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Фрукт Merge 🍉</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #1a1a2e;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+#game-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 420px;
+  height: 100%;
+  padding: 8px 8px 0;
+}
+#top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 6px;
+  gap: 8px;
+}
+.score-box {
+  flex: 1;
+  background: rgba(22,33,62,0.95);
+  border: 1px solid rgba(100,150,255,0.2);
+  border-radius: 12px;
+  padding: 6px 10px;
+  text-align: center;
+}
+.score-label {
+  font-size: 9px;
+  color: rgba(255,255,255,0.5);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+.score-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #FFD700;
+  line-height: 1;
+}
+#next-box {
+  background: rgba(22,33,62,0.95);
+  border: 1px solid rgba(100,150,255,0.2);
+  border-radius: 12px;
+  padding: 4px 10px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#preview-canvas { display: block; }
+
+#canvas-container {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+}
+#game-canvas {
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+/* === SCREENS === */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 20, 45, 0.96);
+  z-index: 20;
+  border-radius: 12px;
+  gap: 10px;
+  padding: 20px;
+}
+.screen.hidden { display: none; }
+.screen-title {
+  font-size: 32px;
+  font-weight: 800;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 0 30px rgba(255,215,0,0.6);
+  letter-spacing: -0.5px;
+}
+.screen-subtitle {
+  font-size: 13px;
+  color: rgba(255,255,255,0.55);
+  text-align: center;
+  line-height: 1.5;
+}
+.score-big {
+  font-size: 52px;
+  font-weight: 800;
+  color: #FFD700;
+  text-shadow: 0 0 20px rgba(255,215,0,0.5);
+  line-height: 1;
+}
+.score-best-label {
+  font-size: 13px;
+  color: rgba(255,255,255,0.5);
+}
+.btn {
+  background: linear-gradient(135deg, #FFD700 0%, #FF9F43 100%);
+  color: #1a1a2e;
+  border: none;
+  border-radius: 50px;
+  padding: 13px 36px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(255,215,0,0.35);
+  transition: transform 0.1s, box-shadow 0.1s;
+  min-width: 200px;
+}
+.btn:active { transform: scale(0.95); box-shadow: 0 2px 10px rgba(255,215,0,0.2); }
+.btn.secondary {
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.8);
+  border: 1px solid rgba(255,255,255,0.15);
+  box-shadow: none;
+}
+.fruits-preview {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 260px;
+  margin: 4px 0;
+}
+.fruits-preview span { font-size: 20px; }
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+  <div id="top-bar">
+    <div class="score-box">
+      <div class="score-label">Счёт</div>
+      <div class="score-value" id="score-disp">0</div>
+    </div>
+    <div id="next-box">
+      <div class="score-label">Следующий</div>
+      <canvas id="preview-canvas" width="44" height="44"></canvas>
+    </div>
+    <div class="score-box">
+      <div class="score-label">Рекорд</div>
+      <div class="score-value" id="best-disp">0</div>
+    </div>
+  </div>
+  <div id="canvas-container">
+    <canvas id="game-canvas"></canvas>
+
+    <div class="screen" id="start-screen">
+      <div class="screen-title">Фрукт Merge 🍉</div>
+      <div class="fruits-preview">
+        <span>🍒</span><span>🍇</span><span>🍊</span><span>🍎</span>
+        <span>🍑</span><span>🍋</span><span>🍐</span><span>🍈</span>
+        <span>🍉</span><span>🥥</span><span>⭐</span>
+      </div>
+      <div class="screen-subtitle">Соединяй одинаковые фрукты,<br>чтобы получить новые!</div>
+      <button class="btn" id="start-btn">Нажмите чтобы играть</button>
+    </div>
+
+    <div class="screen hidden" id="gameover-screen">
+      <div class="screen-title">Игра окончена 😔</div>
+      <div style="text-align:center">
+        <div class="score-big" id="final-score">0</div>
+        <div class="score-best-label" id="final-best">Рекорд: 0</div>
+      </div>
+      <button class="btn" id="restart-btn">Играть снова</button>
+      <button class="btn secondary" id="share-btn">Поделиться результатом 🏆</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// TELEGRAM SETUP
+// ============================================================
+const tg = window.Telegram?.WebApp || null;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  try { tg.setHeaderColor('#1a1a2e'); } catch(_) {}
+  try { tg.setBackgroundColor('#1a1a2e'); } catch(_) {}
+}
+function haptic(t) {
+  try { tg?.HapticFeedback?.impactOccurred(t || 'medium'); } catch(_) {}
+}
+
+// ============================================================
+// BALL DATA  (index = level 0..10)
+// ============================================================
+const BALL_DATA = [
+  { emoji:'🍒', color:'#FF6B6B', r:15,  pts:10   },
+  { emoji:'🍇', color:'#9B59B6', r:20,  pts:30   },
+  { emoji:'🍊', color:'#FF9F43', r:28,  pts:60   },
+  { emoji:'🍎', color:'#EE5A24', r:35,  pts:100  },
+  { emoji:'🍑', color:'#FDCB6E', r:42,  pts:200  },
+  { emoji:'🍋', color:'#F9E71C', r:50,  pts:400  },
+  { emoji:'🍐', color:'#6AB04C', r:58,  pts:700  },
+  { emoji:'🍈', color:'#78E08F', r:68,  pts:1100 },
+  { emoji:'🍉', color:'#27AE60', r:78,  pts:1700 },
+  { emoji:'🥥', color:'#D4A574', r:88,  pts:2500 },
+  { emoji:'⭐',  color:'#FFD700', r:100, pts:5000 },
+];
+const MAX_LEVEL = BALL_DATA.length - 1;
+
+// ============================================================
+// CANVAS
+// ============================================================
+const canvas   = document.getElementById('game-canvas');
+const ctx      = canvas.getContext('2d');
+const previewC = document.getElementById('preview-canvas');
+const previewX = previewC.getContext('2d');
+
+let CW = 0, CH = 0;
+const WALL  = 8;
+const FLOOR = 10;
+
+function sizeCanvas() {
+  const cont = document.getElementById('canvas-container');
+  const rect  = cont.getBoundingClientRect();
+  CW = Math.floor(rect.width);
+  CH = Math.floor(rect.height);
+  canvas.width  = CW;
+  canvas.height = CH;
+  canvas.style.width  = CW + 'px';
+  canvas.style.height = CH + 'px';
+}
+
+window.addEventListener('resize', () => { sizeCanvas(); });
+sizeCanvas();
+
+// ============================================================
+// COLOR HELPERS
+// ============================================================
+function hexRgb(hex) {
+  const h = hex.replace('#','');
+  return [
+    parseInt(h.slice(0,2),16),
+    parseInt(h.slice(2,4),16),
+    parseInt(h.slice(4,6),16)
+  ];
+}
+function lighten(hex, f) {
+  const [r,g,b] = hexRgb(hex);
+  return `rgb(${Math.min(255,r+f*255|0)},${Math.min(255,g+f*255|0)},${Math.min(255,b+f*255|0)})`;
+}
+function darken(hex, f) {
+  const [r,g,b] = hexRgb(hex);
+  return `rgb(${Math.max(0,r-f*255|0)},${Math.max(0,g-f*255|0)},${Math.max(0,b-f*255|0)})`;
+}
+function rgba(hex, a) {
+  const [r,g,b] = hexRgb(hex);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+// ============================================================
+// PHYSICS CONSTANTS
+// ============================================================
+const GRAVITY    = 900;
+const DAMPING    = 0.45;   // bounce energy retention
+const FRICTION   = 0.82;   // horizontal friction on floor
+const RESTITUTION= 0.25;   // ball-ball bounce
+const SUBSTEPS   = 4;
+const DANGER_RATIO = 0.18; // danger line at 18% from top
+const DANGER_MS    = 3000; // ms above danger → game over
+const MERGE_AGE    = 8;    // physics frames before a ball can merge
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let balls       = [];
+let particles   = [];
+let flashes     = [];  // merge flash circles
+let score       = 0;
+let bestScore   = parseInt(localStorage.getItem('fruitMergeBest') || '0');
+let running     = false;
+let over        = false;
+let dropping    = false;   // cooldown after drop
+let curLevel    = 0;       // ball currently being aimed
+let nextLevel   = 0;
+let dropX       = 0;
+let dangerMap   = new Map(); // id → timestamp first above line
+let uid         = 0;
+let lastTime    = 0;
+let raf         = 0;
+
+function rndLevel() { return Math.floor(Math.random() * 4); }
+
+// ============================================================
+// BALL CLASS
+// ============================================================
+class Ball {
+  constructor(x, y, level) {
+    this.id    = ++uid;
+    this.x     = x;
+    this.y     = y;
+    this.level = level;
+    this.r     = BALL_DATA[level].r;
+    this.color = BALL_DATA[level].color;
+    this.emoji = BALL_DATA[level].emoji;
+    this.vx    = 0;
+    this.vy    = 0;
+    this.dead  = false;
+    this.glow  = 0;    // countdown for merge glow
+    this.age   = 0;    // physics frames old
+  }
+}
+
+// ============================================================
+// PARTICLE CLASS
+// ============================================================
+class Particle {
+  constructor(x, y, color) {
+    this.x     = x;
+    this.y     = y;
+    this.color = color;
+    const a    = Math.random() * Math.PI * 2;
+    const spd  = 60 + Math.random() * 180;
+    this.vx    = Math.cos(a) * spd;
+    this.vy    = Math.sin(a) * spd - 60;
+    this.life  = 1.0;
+    this.decay = 0.025 + Math.random() * 0.03;
+    this.r     = 1.5 + Math.random() * 3.5;
+  }
+  update(dt) {
+    this.vx  *= 0.93;
+    this.vy  += 300 * dt;
+    this.x   += this.vx * dt;
+    this.y   += this.vy * dt;
+    this.life -= this.decay;
+  }
+}
+
+// ============================================================
+// FLASH CLASS
+// ============================================================
+class Flash {
+  constructor(x, y, r, color) {
+    this.x = x; this.y = y;
+    this.r = r; this.color = color;
+    this.life = 1.0;
+  }
+  update(dt) { this.life -= dt * 3.5; }
+}
+
+// ============================================================
+// SPAWN PARTICLES & FLASH
+// ============================================================
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) particles.push(new Particle(x, y, color));
+  flashes.push(new Flash(x, y, BALL_DATA[Math.min(MAX_LEVEL, 0)].r * 2, color));
+}
+
+// ============================================================
+// MERGE
+// ============================================================
+function doMerge(a, b) {
+  const mx = (a.x + b.x) * 0.5;
+  const my = (a.y + b.y) * 0.5;
+  const nl = a.level + 1;
+  const def = BALL_DATA[nl];
+
+  // remove old
+  a.dead = true;
+  b.dead = true;
+
+  burst(mx, my, def.color, 16);
+  flashes.push(new Flash(mx, my, def.r * 2.5, def.color));
+  haptic('medium');
+
+  score += def.pts;
+  if (score > bestScore) {
+    bestScore = score;
+    localStorage.setItem('fruitMergeBest', bestScore);
+  }
+  updateHUD();
+
+  const nb = new Ball(mx, my, nl);
+  nb.vx   = (a.vx + b.vx) * 0.25;
+  nb.vy   = (a.vy + b.vy) * 0.25 - 40;
+  nb.glow = 0.7;
+  nb.age  = 0;
+  balls.push(nb);
+}
+
+// ============================================================
+// PHYSICS STEP
+// ============================================================
+function physicsStep(dt) {
+  const subDt  = dt / SUBSTEPS;
+  const LEFT   = WALL + 1;
+  const RIGHT  = CW - WALL - 1;
+  const BOTTOM = CH - FLOOR - 1;
+
+  for (let s = 0; s < SUBSTEPS; s++) {
+
+    // Integrate
+    for (const b of balls) {
+      if (b.dead) continue;
+      b.vy += GRAVITY * subDt;
+      b.x  += b.vx * subDt;
+      b.y  += b.vy * subDt;
+      b.age++;
+    }
+
+    // Wall collisions
+    for (const b of balls) {
+      if (b.dead) continue;
+      if (b.x - b.r < LEFT) {
+        b.x  = LEFT + b.r;
+        b.vx = Math.abs(b.vx) * DAMPING;
+      }
+      if (b.x + b.r > RIGHT) {
+        b.x  = RIGHT - b.r;
+        b.vx = -Math.abs(b.vx) * DAMPING;
+      }
+      if (b.y + b.r > BOTTOM) {
+        b.y  = BOTTOM - b.r;
+        b.vy = -Math.abs(b.vy) * DAMPING;
+        b.vx *= FRICTION;
+        if (Math.abs(b.vy) < 6) b.vy = 0;
+      }
+      // ceiling soft push
+      if (b.y - b.r < 0) {
+        b.y  = b.r;
+        b.vy = Math.abs(b.vy) * DAMPING;
+      }
+    }
+
+    // Ball–ball collisions
+    const live = balls.filter(b => !b.dead);
+    const merges = [];
+
+    for (let i = 0; i < live.length; i++) {
+      for (let j = i + 1; j < live.length; j++) {
+        const a  = live[i], be = live[j];
+        const dx = be.x - a.x;
+        const dy = be.y - a.y;
+        const d2 = dx * dx + dy * dy;
+        const md = a.r + be.r;
+        if (d2 >= md * md || d2 < 0.0001) continue;
+
+        const dist = Math.sqrt(d2);
+        const nx   = dx / dist;
+        const ny   = dy / dist;
+
+        // Same level → queue merge
+        if (a.level === be.level && a.age >= MERGE_AGE && be.age >= MERGE_AGE && a.level < MAX_LEVEL) {
+          merges.push([a, be]);
+          continue;
+        }
+
+        // Separate
+        const overlap = md - dist;
+        const mA = a.r * a.r, mB = be.r * be.r, mT = mA + mB;
+        a.x -= nx * overlap * (mB / mT);
+        a.y -= ny * overlap * (mB / mT);
+        be.x += nx * overlap * (mA / mT);
+        be.y += ny * overlap * (mA / mT);
+
+        // Impulse
+        const rvx = be.vx - a.vx;
+        const rvy = be.vy - a.vy;
+        const dot = rvx * nx + rvy * ny;
+        if (dot < 0) {
+          const imp = -(1 + RESTITUTION) * dot / (1 / mA + 1 / mB);
+          a.vx  -= imp / mA * nx;
+          a.vy  -= imp / mA * ny;
+          be.vx += imp / mB * nx;
+          be.vy += imp / mB * ny;
+        }
+      }
+    }
+
+    // Execute merges (deduplicate — each ball merges at most once per substep)
+    const merged = new Set();
+    for (const [a, be] of merges) {
+      if (!a.dead && !be.dead && !merged.has(a.id) && !merged.has(be.id)) {
+        merged.add(a.id);
+        merged.add(be.id);
+        doMerge(a, be);
+      }
+    }
+
+    // Prune dead
+    if (merged.size) balls = balls.filter(b => !b.dead);
+  }
+}
+
+// ============================================================
+// DANGER CHECK
+// ============================================================
+function checkDanger() {
+  const dangerY = CH * DANGER_RATIO;
+  const now     = Date.now();
+  const liveIds = new Set(balls.map(b => b.id));
+
+  // Remove stale entries
+  for (const id of dangerMap.keys()) {
+    if (!liveIds.has(id)) dangerMap.delete(id);
+  }
+
+  for (const b of balls) {
+    if (b.y - b.r < dangerY) {
+      if (!dangerMap.has(b.id)) dangerMap.set(b.id, now);
+      else if (now - dangerMap.get(b.id) >= DANGER_MS) return true;
+    } else {
+      dangerMap.delete(b.id);
+    }
+  }
+  return false;
+}
+
+// ============================================================
+// DRAW BALL HELPER
+// ============================================================
+function drawBall(c, x, y, level, alpha, glowAmt) {
+  const def  = BALL_DATA[level];
+  const r    = def.r;
+
+  c.save();
+  c.globalAlpha = alpha;
+
+  if (glowAmt > 0) {
+    c.shadowColor = def.color;
+    c.shadowBlur  = 24 * glowAmt;
+  }
+
+  const gr = c.createRadialGradient(x - r*0.32, y - r*0.38, r*0.05, x, y, r);
+  gr.addColorStop(0,   lighten(def.color, 0.45));
+  gr.addColorStop(0.55, def.color);
+  gr.addColorStop(1,   darken(def.color, 0.28));
+
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI*2);
+  c.fillStyle = gr;
+  c.fill();
+
+  c.shadowBlur = 0;
+  c.strokeStyle = 'rgba(255,255,255,0.22)';
+  c.lineWidth   = 1.5;
+  c.stroke();
+
+  // Emoji
+  const fs = Math.max(8, Math.floor(r * 1.18));
+  c.font          = `${fs}px serif`;
+  c.textAlign     = 'center';
+  c.textBaseline  = 'middle';
+  c.fillStyle     = 'rgba(0,0,0,0)'; // reset fill
+  c.globalAlpha   = alpha;
+  c.shadowBlur    = 0;
+  c.fillText(def.emoji, x, y + 1);
+
+  c.restore();
+}
+
+// ============================================================
+// DRAW PREVIEW
+// ============================================================
+function drawPreview() {
+  previewX.clearRect(0, 0, 44, 44);
+  drawBall(previewX, 22, 22, nextLevel, 1, 0);
+}
+
+// ============================================================
+// RENDER FRAME
+// ============================================================
+function render(dt) {
+  ctx.clearRect(0, 0, CW, CH);
+
+  // === Container background ===
+  ctx.fillStyle = '#16213e';
+  roundRect(ctx, 0, 0, CW, CH, 12);
+  ctx.fill();
+
+  // Container glow outline
+  ctx.save();
+  ctx.shadowColor = 'rgba(80,120,255,0.3)';
+  ctx.shadowBlur  = 18;
+  ctx.strokeStyle = 'rgba(80,120,255,0.35)';
+  ctx.lineWidth   = 1.5;
+  roundRect(ctx, 1, 1, CW-2, CH-2, 11);
+  ctx.stroke();
+  ctx.restore();
+
+  // === Danger line ===
+  const dangerY = CH * DANGER_RATIO;
+  // Flash red if any ball in danger
+  let dangerActive = dangerMap.size > 0;
+  ctx.save();
+  ctx.setLineDash([7, 5]);
+  ctx.strokeStyle = dangerActive ? 'rgba(255,60,60,0.9)' : 'rgba(255,80,80,0.5)';
+  ctx.lineWidth   = dangerActive ? 2.5 : 1.5;
+  ctx.beginPath();
+  ctx.moveTo(WALL + 4, dangerY);
+  ctx.lineTo(CW - WALL - 4, dangerY);
+  ctx.stroke();
+  ctx.restore();
+
+  // "ОПАСНО" label
+  if (dangerActive) {
+    ctx.save();
+    ctx.font      = 'bold 9px sans-serif';
+    ctx.fillStyle = 'rgba(255,80,80,0.85)';
+    ctx.textAlign = 'right';
+    ctx.fillText('ОПАСНО', CW - WALL - 6, dangerY - 4);
+    ctx.restore();
+  }
+
+  // === Walls visual ===
+  ctx.fillStyle = 'rgba(10,15,40,0.7)';
+  ctx.fillRect(0, 0, WALL, CH);
+  ctx.fillRect(CW - WALL, 0, WALL, CH);
+  ctx.fillRect(0, CH - FLOOR, CW, FLOOR);
+
+  // Wall inner border
+  ctx.strokeStyle = 'rgba(80,120,255,0.4)';
+  ctx.lineWidth   = 1;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(WALL, 0);          ctx.lineTo(WALL, CH);
+  ctx.moveTo(CW - WALL, 0);     ctx.lineTo(CW - WALL, CH);
+  ctx.moveTo(WALL, CH - FLOOR); ctx.lineTo(CW - WALL, CH - FLOOR);
+  ctx.stroke();
+
+  // === Flashes ===
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i];
+    f.update(dt);
+    if (f.life <= 0) { flashes.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = f.life * 0.45;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, f.r * (1.5 - f.life * 0.5), 0, Math.PI*2);
+    ctx.fillStyle   = f.color;
+    ctx.shadowColor = f.color;
+    ctx.shadowBlur  = 20;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // === Particles ===
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.update(dt);
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.save();
+    ctx.globalAlpha = p.life * 0.85;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r * Math.min(1, p.life * 2), 0, Math.PI*2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // === Balls ===
+  for (const b of balls) {
+    if (b.dead) continue;
+    b.glow = Math.max(0, b.glow - dt * 1.8);
+    drawBall(ctx, b.x, b.y, b.level, 1, b.glow);
+  }
+
+  // === Drop ghost indicator ===
+  if (running && !dropping && !over) {
+    const def = BALL_DATA[curLevel];
+    const ghostY = dangerY - def.r - 6;
+
+    // Guide line
+    ctx.save();
+    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth   = 1;
+    ctx.beginPath();
+    ctx.moveTo(dropX, dangerY);
+    ctx.lineTo(dropX, CH - FLOOR);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    drawBall(ctx, dropX, ghostY, curLevel, 0.55, 0);
+  }
+}
+
+// ============================================================
+// ROUNDED RECT HELPER  (polyfill for older environments)
+// ============================================================
+function roundRect(c, x, y, w, h, r) {
+  if (c.roundRect) {
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+    return;
+  }
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+// ============================================================
+// HUD
+// ============================================================
+function updateHUD() {
+  document.getElementById('score-disp').textContent = score;
+  document.getElementById('best-disp').textContent  = bestScore;
+}
+
+// ============================================================
+// DROP BALL
+// ============================================================
+function dropBall() {
+  if (!running || dropping || over) return;
+  dropping = true;
+
+  const def = BALL_DATA[curLevel];
+  const dangerY = CH * DANGER_RATIO;
+  const b = new Ball(dropX, dangerY - def.r - 6, curLevel);
+  b.vy = 80;
+  balls.push(b);
+
+  haptic('light');
+
+  // Cooldown — no spamming
+  setTimeout(() => {
+    dropping = false;
+    curLevel  = nextLevel;
+    nextLevel = rndLevel();
+    drawPreview();
+  }, 420);
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+function loop(ts) {
+  const dt = Math.min((ts - lastTime) / 1000, 0.05);
+  lastTime = ts;
+
+  if (running && !over) {
+    physicsStep(dt);
+    if (checkDanger()) {
+      endGame();
+      return;
+    }
+  }
+
+  render(dt);
+  raf = requestAnimationFrame(loop);
+}
+
+// ============================================================
+// START / RESTART
+// ============================================================
+function startGame() {
+  balls      = [];
+  particles  = [];
+  flashes    = [];
+  score      = 0;
+  running    = true;
+  over       = false;
+  dropping   = false;
+  dangerMap.clear();
+  curLevel  = rndLevel();
+  nextLevel = rndLevel();
+  dropX     = CW / 2;
+
+  updateHUD();
+  drawPreview();
+
+  document.getElementById('start-screen').classList.add('hidden');
+  document.getElementById('gameover-screen').classList.add('hidden');
+
+  if (raf) cancelAnimationFrame(raf);
+  lastTime = performance.now();
+  raf = requestAnimationFrame(loop);
+}
+
+// ============================================================
+// GAME OVER
+// ============================================================
+function endGame() {
+  running = false;
+  over    = true;
+  haptic('heavy');
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('final-best').textContent  = `Рекорд: ${bestScore}`;
+  document.getElementById('gameover-screen').classList.remove('hidden');
+}
+
+// ============================================================
+// INPUT — POINTER ABSTRACTION  (mouse + touch)
+// ============================================================
+function clampDropX(x) {
+  const r = BALL_DATA[curLevel].r;
+  return Math.max(WALL + r + 2, Math.min(CW - WALL - r - 2, x));
+}
+
+function onMove(clientX) {
+  if (!running || over) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = CW / rect.width;
+  dropX = clampDropX((clientX - rect.left) * scaleX);
+}
+
+function onDrop() {
+  if (running && !over) dropBall();
+}
+
+// Mouse
+canvas.addEventListener('mousemove', e => onMove(e.clientX));
+canvas.addEventListener('click',     () => onDrop());
+
+// Touch
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  onMove(e.touches[0].clientX);
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  e.preventDefault();
+  onDrop();
+}, { passive: false });
+
+// ============================================================
+// BUTTONS
+// ============================================================
+document.getElementById('start-btn').addEventListener('click',   startGame);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+
+document.getElementById('share-btn').addEventListener('click', () => {
+  const msg = `🍉 Фрукт Merge — набрал ${score} очков! Попробуй побить мой рекорд!`;
+  if (tg) {
+    try {
+      tg.switchInlineQuery(msg, ['users','groups','channels']);
+    } catch(_) {
+      try { tg.sendData(JSON.stringify({ action:'share', score })); } catch(__) {}
+    }
+  } else if (navigator.share) {
+    navigator.share({ text: msg }).catch(() => {});
+  } else {
+    prompt('Скопируй и поделись:', msg);
+  }
+});
+
+// ============================================================
+// INITIAL RENDER (start screen over a drawn background)
+// ============================================================
+sizeCanvas();
+updateHUD();
+drawPreview();
+lastTime = performance.now();
+raf = requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
